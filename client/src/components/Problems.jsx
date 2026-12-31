@@ -41,6 +41,7 @@ export const ProblemsPage = () => {
             <thead>
               <tr className="bg-gray-100">
                 <th className="px-6 py-3 text-left text-gray-600 font-semibold border-b">Problem Title</th>
+                <th className="px-6 py-3 text-left text-gray-600 font-semibold border-b">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -51,6 +52,7 @@ export const ProblemsPage = () => {
                       {problem.title}
                     </Link>
                   </td>
+                  <td className="px-6 py-4 border-b">{problem.status === 'P' ? 'Accepted' : problem.status ? 'Attempted' : '—'}</td>
                 </tr>
               ))}
             </tbody>

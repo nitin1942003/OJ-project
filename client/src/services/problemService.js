@@ -43,13 +43,8 @@ export const getProblem = async (id) => {
 };
 
 // Create a new problem
-export const createProblem = async ({ title, description, testCases }) => {
+export const createProblem = async (payload) => {
     try {
-        const payload = {
-            title,
-            description,
-            testCases,
-        };
         const response = await axios.post(BASE_URL, payload, axios_options);
         return response.data;
     } catch (error) {
@@ -126,4 +121,19 @@ export const judge = async (formData) => {
         console.error('Error judging code:', error);
         throw error;
     }
+};
+
+export const getSubmissions = async () => {
+    const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/submissions`, axios_options);
+    return response.data;
+};
+
+export const getSubmission = async (id) => {
+    const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/submissions/${id}`, axios_options);
+    return response.data;
+};
+
+export const loadDraft = async (problemId, language) => {
+    const response = await axios.post(`${SAVE_CODE_URL}/load`, { problemId, language }, axios_options);
+    return response.data;
 };

@@ -1,265 +1,207 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { getProblem, run, judge, save } from '../services/problemService';
-import coinImage from '../assets/coin.png';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import EditorModule from 'react-simple-code-editor';
+import { Markdown } from './Markdown';
+import { highlightCode } from '../utils/highlightCode';
+import './ProblemWorkspace.css';
+import { getProblem, run, judge, save, loadDraft } from '../services/problemService';
+
+const Editor = EditorModule.default ?? EditorModule;
+
+const languages = { cpp: 'C++', py: 'Python', java: 'Java' };
+const labels = { AC: 'Accepted', WA: 'Wrong Answer', RE: 'Runtime Error', TLE: 'Time Limit Exceeded', CE: 'Compilation Error' };
 
 export const ProblemDetailPage = () => {
-    const { id } = useParams();
-    const [problem, setProblem] = useState(null);
-    const [input, setInput] = useState('');
-    const [code, setCode] = useState('');
-    const [output, setOutput] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [language, setLanguage] = useState('cpp');
-    const [testResults, setTestResults] = useState([]);
-    const [expandedIndex, setExpandedIndex] = useState(null);
-    const [view, setView] = useState('input');
-    const [hasSubmitted, setHasSubmitted] = useState(false);
+  const { id } = useParams();
+  const [problem, setProblem] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [language, setLanguage] = useState('cpp');
+  const [drafts, setDrafts] = useState({});
+  const draftCache = useRef({});
+  const [draftError, setDraftError] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const [input, setInput] = useState('');
+  const [runResult, setRunResult] = useState(null);
+  const [submission, setSubmission] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
+  const [resultTab, setResultTab] = useState('run');
 
-    useEffect(() => {
-        const fetchProblem = async () => {
-            try {
-                const response = await getProblem(id);
-                setProblem(response);
-                setCode(response.savedCode || '');
-            } catch (error) {
-                console.error('Error fetching problem:', error);
-            }
-        };
-        fetchProblem();
-    }, [id]);
+  useEffect(() => {
+    let active = true;
+    setProblem(null);
+    draftCache.current = {};
+    setDrafts({});
+    setDraftError(null);
+    setLoadError('');
+    setRunResult(null);
+    setSubmission(null);
+    setNotice('');
+    setLanguage('cpp');
+    setInput('');
+    setResultTab('run');
+    getProblem(id).then((data) => {
+      if (!active) return;
+      setProblem(data);
+    }).catch((error) => {
+      if (active) setLoadError(error.response?.data?.message || 'Failed to load problem.');
+    });
+    return () => { active = false; };
+  }, [id]);
 
-    const toggleDetails = (index) => {
-        if (expandedIndex === index) {
-            setExpandedIndex(null);
-        } else {
-            setExpandedIndex(index);
-        }
-    };
+  useEffect(() => {
+    if (!problem || problem._id !== id || Object.hasOwn(draftCache.current, language)) return;
+    let active = true;
+    setDraftError(null);
+    loadDraft(id, language).then(({ code }) => {
+      if (!active) return;
+      const initial = code ?? (language === 'cpp' && problem.savedCode
+        ? problem.savedCode : problem.starterCode?.[language] || '');
+      draftCache.current[language] = initial;
+      setDrafts({ ...draftCache.current });
+    }).catch((error) => {
+      if (active) setDraftError({ language, message: error.response?.data?.message || 'Failed to load draft.' });
+    });
+    return () => { active = false; };
+  }, [id, language, problem, retry]);
 
-    if (!problem) {
-        return <div>Loading...</div>;
+  const updateDraft = (code) => {
+    draftCache.current[language] = code;
+    setDrafts({ ...draftCache.current });
+  };
+  const draftReady = Object.hasOwn(drafts, language);
+
+  const request = async (kind) => {
+    setBusy(kind);
+    if (kind === 'run' || kind === 'submit') setResultTab(kind);
+    setNotice('');
+    const payload = { problemId: id, language, code: drafts[language] || '' };
+    try {
+      if (kind === 'save') {
+        const result = await save(payload);
+        setNotice(`${languages[result.language] || languages[payload.language]} draft saved.`);
+      } else if (kind === 'run') {
+        setRunResult(await run({ ...payload, input }));
+      } else {
+        setSubmission(await judge(payload));
+      }
+    } catch (error) {
+      const message = error.response?.data?.message || 'Request failed. Please try again.';
+      if (kind === 'run') setRunResult({ message, success: false });
+      else if (kind === 'submit') setSubmission({ message, error: true });
+      else setNotice(message);
+    } finally {
+      setBusy('');
     }
+  };
 
-    const handleSaveCode = async () => {
-        try {
-            const response = await save({
-                problemId: problem._id,
-                code: code,
-            });
-            alert(response.message || 'Code saved successfully!');
-        } catch (error) {
-            alert('Failed to save code. Please try again.');
-        }
-    };    
+  if (loadError) return <p role="alert">{loadError}</p>;
+  if (!problem) return <p>Loading problem…</p>;
 
-    const handleRunCode = async () => {
-        setLoading(true);
-        try {
-            const response = await run({ language, code, input });
-            setOutput(response.output);
-            setView('output'); // Automatically switch to output view
-        } catch (error) {
-            console.error('Error running code:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleJudgeCode = async () => {
-        if (!problem) {
-            console.error('Problem is not defined');
-            return;
-        }
-
-        try {
-            const response = await judge({
-                problemId: problem._id,
-                code: code,
-                language: language,
-            });
-
-            if (response && response.results) {
-                setTestResults(response.results);
-                setHasSubmitted(true);
-
-                // Check if all test cases passed
-                if (response.results.every(result => result.isCorrect)) {
-                    triggerCoinPop(); // Trigger the coin pop animation
-                }
-            } else {
-                console.error('Invalid response format:', response);
-            }
-        } catch (error) {
-            console.error('Error judging code:', error);
-        }
-    };
-
-    // Function to trigger coin animation
-    const triggerCoinPop = () => {
-        const coin = document.getElementById('coin');
-        if (coin) {
-            coin.style.display = 'block'; // Show the coin
-            coin.style.animation = 'popCoin 1s ease'; // Start animation
-            setTimeout(() => {
-                coin.style.animation = 'none'; // Reset animation
-                coin.style.display = 'none'; // Hide the coin after animation
-            }, 1000); // Animation duration is 1s
-        }
-    };
-
-    return (
-        <div className="p-8 overflow-auto">
-            <div className="flex h-screen p-4 border border-gray-300 shadow-lg rounded-lg overflow-auto">
-                {/* Left Side */}
-                <div className="w-1/2 p-4 border-r border-gray-300 overflow-y-scroll">
-                    <div className="p-4 border border-gray-300 rounded mb-4 h-64 overflow-y-auto">
-                        <h1 className="text-2xl font-bold mb-4 break-words">{problem.title}</h1>
-                        <p className="break-words">{problem.description}</p>
-                    </div>
-
-                    <div className="flex space-x-4 mb-4">
-                        <button
-                            onClick={() => setView('input')}
-                            className={`px-4 py-2 rounded ${view === 'input' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}
-                        >
-                            Custom Input
-                        </button>
-                        <button
-                            onClick={() => setView('output')}
-                            className={`px-4 py-2 rounded ${view === 'output' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}
-                        >
-                            Output
-                        </button>
-                    </div>
-
-                    <div className="w-full h-72 p-2 border border-gray-300 rounded overflow-y-auto">
-                        {view === 'input' ? (
-                            <textarea
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                placeholder="Custom Input"
-                                className="block w-full h-full p-2 border-none"
-                            />
-                        ) : (
-                            <div className="h-full overflow-y-auto">
-                                <h2 className="text-xl font-semibold mb-2">Output</h2>
-                                <pre>{output}</pre>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Right Side */}
-                <div className="w-1/2 p-4 border-r border-gray-300 overflow-y-scroll">
-                    <div className="flex flex-col mb-4">
-                        <label className="mb-2 font-semibold">Select Language</label>
-                        <select
-                            value={language}
-                            onChange={(e) => setLanguage(e.target.value)}
-                            className="p-2 border border-gray-300 rounded mb-4"
-                        >
-                            <option value="cpp">C++</option>
-                            <option value="py">Python</option>
-                            <option value="java">Java</option>
-                        </select>
-                        <button
-                            onClick={handleSaveCode} // Add this line
-                            className="mb-4 px-4 py-2 bg-green-500 text-white rounded"
-                        >
-                            Save Code
-                        </button>
-                    </div>
-                    <textarea
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        placeholder="Write your code here..."
-                        className="block w-full h-72 p-2 mb-4 border border-gray-300 rounded overflow-y-auto"
-                    />
-                    <div className="flex flex-col space-y-4">
-                        <button
-                            onClick={handleRunCode}
-                            className="mb-4 px-4 py-2 bg-blue-500 text-white rounded"
-                        >
-                            Run Code
-                        </button>
-                        <button
-                            onClick={handleJudgeCode}
-                            className="mb-4 px-4 py-2 bg-indigo-500 text-white rounded"
-                        >
-                            Judge Code
-                        </button>
-                    </div>
-                    <div className="w-full h-72 p-2 border border-gray-300 rounded overflow-y-auto mt-4">
-                        <h2 className="text-xl font-semibold mb-2">Verdict</h2>
-                        {loading && <div>Loading...</div>}
-
-                        {/* Check if all test cases are correct */}
-                        {hasSubmitted && testResults.every(result => result.isCorrect) && (
-                            <div className="text-green-600 py-2 font-bold">Accepted</div>
-                        )}
-                        {testResults.map((result, index) => (
-                            <div key={index} className="mb-4">
-                                <button
-                                    onClick={() => toggleDetails(index)}
-                                    className={`w-30 text-left px-4 py-2 font-semibold rounded focus:outline-none ${result.isCorrect ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}
-                                >
-                                    <span className="truncate">Test Case {index}</span>
-                                </button>
-
-                                {expandedIndex === index && (
-                                    <div className="mt-2 pl-4">
-                                        <p><strong>Input:</strong> {result.input}</p>
-                                        <p><strong>Expected Output:</strong> {result.expectedOutput}</p>
-                                        <p><strong>User Output:</strong> {result.userOutput}</p>
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
+  return (
+    <div className="workspace">
+      <div className="workspace-breadcrumb">
+        <Link to="/problems">← Problems</Link>
+        <span aria-hidden="true">/</span>
+        <span className="workspace-crumb-title">{problem.title}</span>
+      </div>
+      <div className="workspace-grid">
+        <section className="workspace-card statement-card" aria-labelledby="statement-title">
+          <div className="statement-heading">
+            <div className="workspace-eyebrow">Problem statement</div>
+            <h1 id="statement-title">{problem.title}</h1>
+            <div className="workspace-tags">
+              {problem.difficulty && <span className="difficulty-tag">{problem.difficulty}</span>}
+              {(problem.tags || []).map((tag) => <span className="topic-tag" key={tag}>{tag}</span>)}
             </div>
+          </div>
+          <div className="statement-body"><Markdown text={problem.description}/></div>
+          {(problem.samples || []).length > 0 && <div className="samples-section">
+            <h2>Examples</h2>
+            {problem.samples.map((sample, index) => (
+              <article className="sample-card" key={sample._id || index}>
+                <h3>{sample.title || `Example ${index + 1}`}</h3>
+                <div className="sample-label">Input</div>
+                <pre>{sample.input || '(empty)'}</pre>
+                <div className="sample-label">Expected output</div>
+                <pre>{sample.expectedOutput || '(empty)'}</pre>
+              </article>
+            ))}
+          </div>}
+        </section>
 
-            {/* Coin Image with Inline Styles */}
-            <div
-                id="coin"
-                style={{
-                    display: 'none',
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    width: '100px',
-                    height: '100px',
-                    animation: 'none'
-                }}
-            >
-                <img
-                    src={coinImage} // Use the imported image
-                    alt="Coin"
-                    style={{
-                        width: '100%',
-                        height: '100%',
-                    }}
-                />
+        <section className="workspace-card editor-card" aria-labelledby="editor-title">
+            <div className="editor-toolbar">
+              <div>
+                <div className="workspace-eyebrow">Workspace</div>
+                <h2 id="editor-title">Code editor</h2>
+              </div>
+              <label className="language-picker">
+                <span>Language</span>
+                <select value={language} disabled={!!busy} onChange={(e) => setLanguage(e.target.value)}>
+                  {Object.entries(languages).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
             </div>
+            <div className="editor-surface">
+              {draftReady ? <Editor
+                value={drafts[language] || ''}
+                onValueChange={updateDraft}
+                highlight={(code) => highlightCode(code, language)}
+                padding={20}
+                textareaId="code-editor"
+                textareaClassName="workspace-code-input"
+                style={{ fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 14, lineHeight: 1.6, minHeight: 'clamp(300px, 40vh, 520px)', color: '#dbe5f5' }}
+              /> : draftError?.language === language ? (
+                <p className="editor-message" role="alert">{draftError.message} <button onClick={() => setRetry((value) => value + 1)}>Retry</button></p>
+              ) : <p className="editor-message" role="status">Loading {languages[language]} draft…</p>}
+            </div>
+            <div className="editor-actions">
+              <button disabled={!!busy || !draftReady} className="action-secondary" onClick={() => request('save')}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>
+              <div className="primary-actions">
+                <button disabled={!!busy || !draftReady} className="action-run" onClick={() => request('run')}>{busy === 'run' ? 'Running…' : '▶ Run'}</button>
+                <button disabled={!!busy || !draftReady} className="action-submit" onClick={() => request('submit')}>{busy === 'submit' ? 'Submitting…' : 'Submit'}</button>
+              </div>
+            </div>
+            {notice && <p className="workspace-notice" role="status">{notice}</p>}
+          </section>
 
-            {/* Coin Animation Inline CSS */}
-            <style>
-                {`
-                @keyframes popCoin {
-                    0% {
-                        transform: translate(-50%, -50%) scale(0);
-                    }
-                    50% {
-                        transform: translate(-50%, -50%) scale(1.5);
-                    }
-                    100% {
-                        transform: translate(-50%, -50%) scale(1);
-                    }
-                }
-                `}
-            </style>
-        </div>
-    );
+        <section className="workspace-card results-card" aria-label="Execution results">
+            <div className="results-tabs" role="tablist" aria-label="Results">
+              <button role="tab" id="run-tab" aria-selected={resultTab === 'run'} aria-controls="run-panel" onClick={() => setResultTab('run')}>Run tests</button>
+              <button role="tab" id="submit-tab" aria-selected={resultTab === 'submit'} aria-controls="submit-panel" onClick={() => setResultTab('submit')}>Submission</button>
+            </div>
+            {resultTab === 'run' ? <div className="results-body" role="tabpanel" id="run-panel" aria-labelledby="run-tab">
+              <div className="run-input">
+                <label className="result-label" htmlFor="custom-input">Custom input</label>
+                <textarea id="custom-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Enter input for your program" />
+              </div>
+              {runResult ? <div className="run-output" role="status">
+                <p className={runResult.success ? 'result-success' : 'result-failure'}>{runResult.message || labels[runResult.verdict] || (runResult.success ? 'Finished' : 'Run failed')}</p>
+                <div className="output-grid">
+                  <div><h3>Standard output</h3><pre>{runResult.output || '(empty)'}</pre></div>
+                  <div><h3>Standard error</h3><pre>{runResult.stderr || '(empty)'}</pre></div>
+                </div>
+              </div> : <p className="results-empty">Run your code to see output here.</p>}
+            </div> : <div className="results-body" role="tabpanel" id="submit-panel" aria-labelledby="submit-tab">
+              {!submission ? <p className="results-empty">{busy === 'submit' ? 'Judging submission…' : 'Submit your code to see the verdict.'}</p> : <div role="status">
+                <p className={submission.verdict === 'AC' ? 'result-success' : 'result-failure'}>
+                  {submission.error ? submission.message : (labels[submission.verdict] || submission.message || 'Finished')}
+                  {submission.total != null && ` (${submission.passed}/${submission.total})`}
+                </p>
+                {(submission.results || []).map((result, index) => (
+                  <details className="test-result" key={index}>
+                    <summary>Test {index + 1} · {labels[result.verdict] || 'Finished'}</summary>
+                    {result.isSample ? <div className="test-details">
+                      <p>Input: {result.input}</p><p>Expected: {result.expectedOutput}</p>
+                      <p>Your output: {result.userOutput}</p>{result.stderr && <p>Error: {result.stderr}</p>}
+                    </div> : <p className="test-details">This is a hidden test. Only its verdict is available.</p>}
+                  </details>
+                ))}
+              </div>}
+            </div>}
+        </section>
+      </div>
+    </div>
+  );
 };

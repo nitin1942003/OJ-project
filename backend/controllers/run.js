@@ -1,39 +1,53 @@
-import generateFile from "../helpers/generateFile.js"
-import executeCpp from "../helpers/executeCpp.js"
-import executePy from "../helpers/executePy.js"
-import executeJava from "../helpers/executeJava.js"
-import generateInputFile from "../helpers/generateInputFile.js"
+import { executeJob, isSupportedLanguage, LIMITS } from "../helpers/runner.js"
 
 const run = async (req, res) => {
-  const { language = 'cpp', code, input } = req.body // If lang not provided by user, treat the code as cpp type by default
+  const { language = 'cpp', code, input } = req.body
 
-  if (code === undefined) {
-    return res.status(500).json({"success": false, message: "Empty"})
+  if (code === undefined || code === null || String(code).trim() === '') {
+    return res.status(400).json({ success: false, message: "Empty code" })
+  }
+  if (String(code).length > LIMITS.MAX_CODE_CHARS) {
+    return res.status(400).json({ success: false, message: "Code is too long" })
+  }
+  if (!isSupportedLanguage(language)) {
+    return res.status(400).json({ success: false, message: "Unsupported language" })
   }
 
   try {
-    const filePath = await generateFile(language, code)
-    const inputFilePath = await generateInputFile(input)
-    let output
-    switch (language) {
-      case 'cpp':
-        output = await executeCpp(filePath, inputFilePath)
-        break
-      case 'py':
-        output = await executePy(filePath, inputFilePath)
-        break
-      case 'java':
-        output = await executeJava(filePath, inputFilePath)
-        break
-    }
-    console.log(filePath)
-    console.log(inputFilePath)
-    console.log(output)
-    res.json({filePath, inputFilePath, output})
-  } catch (error) {
-    console.log(error)
-    res.json({ output: error.stderr })
+    const job = await executeJob({
+      language,
+      code,
+      inputs: [input ?? ''],
+    })
 
+    if (job.verdict === 'CE') {
+      return res.json({
+        success: false,
+        verdict: 'CE',
+        output: '',
+        stderr: job.compileError || '',
+        message: 'Compilation Error',
+      })
+    }
+
+    const execution = job.runs[0]
+    const verdict = execution.verdict === 'AC' ? 'OK' : execution.verdict
+    const message = verdict === 'TLE'
+      ? 'Time Limit Exceeded'
+      : verdict === 'RE'
+        ? 'Runtime Error'
+        : undefined
+
+    res.json({
+      success: verdict === 'OK',
+      verdict,
+      output: execution.stdout,
+      stderr: execution.stderr,
+      message,
+    })
+  } catch (error) {
+    console.error('Error in run function:', error)
+    res.status(500).json({ success: false, message: "An error occurred while running the code" })
   }
 }
 

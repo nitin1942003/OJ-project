@@ -13,6 +13,10 @@ const testCaseSchema = new mongoose.Schema({
   title: {
     type: String,
     required: false
+  },
+  isSample: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -24,6 +28,17 @@ const problemSchema = new mongoose.Schema({
   description: {
     type: String,
     required: true
+  },
+  difficulty: {
+    type: String,
+    enum: ['Easy', 'Medium', 'Hard'],
+    default: 'Medium',
+  },
+  tags: { type: [String], default: [] },
+  starterCode: {
+    cpp: { type: String, default: '' },
+    py: { type: String, default: '' },
+    java: { type: String, default: '' },
   },
   testCases: {
     type: [testCaseSchema],

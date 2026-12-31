@@ -16,15 +16,15 @@ const Layout = () => {
     return (
         <div className="min-h-screen flex flex-col bg-gray-50">
             <header className="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-center text-3xl font-bold shadow-lg sticky top-0 z-10">
-                <div className="relative flex items-center justify-between px-4">
+                <div className="relative flex flex-wrap items-center justify-between gap-3 px-4">
                     {auth?.user && (
                         <div className="flex items-center space-x-4 font-medium text-lg">
                             <Link to='/profile' className='hover:underline'>
                                 Profile
                             </Link>
-                            <Link to='/problems' className='hover:underline'>
-                                Problems
-                            </Link>
+                            <Link to='/problems' className='hover:underline'>Problems</Link>
+                            <Link to='/my-problems' className='hover:underline'>My problems</Link>
+                            <Link to='/submissions' className='hover:underline'>Submissions</Link>
                         </div>
                     )}
 

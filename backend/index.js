@@ -9,6 +9,7 @@ import {saveRouter} from './routes/save.js'
 import DBConnection from './database/db.js'
 import cookieParser from 'cookie-parser'
 import { judgeRouter } from './routes/judge.js'
+import { submissionsRouter } from './routes/submissions.js'
 dotenv.config()
 
 const app = express()
@@ -35,6 +36,7 @@ app.use('/problems', problemRouter)
 app.use('/run', runRouter)
 app.use('/save', saveRouter)
 app.use('/judge', judgeRouter)
+app.use('/submissions', submissionsRouter)
 app.get('/', (req, res) => {
     res.send('Hello world')
 })

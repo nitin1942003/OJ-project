@@ -4,7 +4,7 @@ export const Home = () => {
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-white text-white">
-            <main className="flex flex-col items-center p-8bg-gradient-to-r from-blue-500 to-purple-600 text-white text-center max-w-2xl">
+            <main className="flex flex-col items-center p-8 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-center max-w-2xl">
                 <h1 className="text-4xl font-extrabold text-indigo-700">
                     Welcome!
                 </h1>

@@ -1,53 +1,43 @@
-import User from "../models/user.js";
+import Draft from '../models/draft.js';
+import Problem from '../models/problem.js';
+import mongoose from 'mongoose';
 
 const saveCode = async (req, res) => {
-    const { code, problemId } = req.body;
-    const userId = req.user; // Get user ID from authenticated user
+  const { code, problemId, language } = req.body;
+  if (typeof code !== 'string' || !mongoose.isValidObjectId(problemId) ||
+      !['cpp', 'py', 'java'].includes(language)) {
+    return res.status(400).json({ message: 'Provide code, a problem and a supported language.' });
+  }
 
-    if (!code || !problemId) {
-        return res.status(400).json({ success: false, message: "Missing code or problemId" });
+  try {
+    if (!await Problem.exists({ _id: problemId })) {
+      return res.status(404).json({ message: 'Problem not found' });
     }
+    const draft = await Draft.findOneAndUpdate(
+      { userId: req.user, problemId, language },
+      { $set: { code } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    res.json({ success: true, message: 'Draft saved', language: draft.language });
+  } catch (error) {
+    console.error('Error saving draft:', error);
+    res.status(500).json({ message: 'Failed to save draft' });
+  }
+};
 
-    try {
-        // Check if the problem exists in the user's `solvedProblems` array
-        const user = await User.findOne({ _id: userId });
+export const loadCode = async (req, res) => {
+  const { problemId, language } = req.body;
+  if (!mongoose.isValidObjectId(problemId) || !['cpp', 'py', 'java'].includes(language)) {
+    return res.status(400).json({ message: 'Provide a problem and a supported language.' });
+  }
 
-        // If the user doesn't have the problem in their `solvedProblems` array, add it
-        const existingProblem = user?.solvedProblems.find((p) => p.problemId.toString() === problemId);
-
-        if (existingProblem) {
-            // Update the code for the existing problem
-            await User.findOneAndUpdate(
-                { _id: userId, "solvedProblems.problemId": problemId },
-                {
-                    $set: { "solvedProblems.$.code": code }
-                },
-                { new: true } // Return the updated document
-            );
-        } else {
-            // Add a new entry for the problem
-            await User.findOneAndUpdate(
-                { _id: userId },
-                {
-                    $push: {
-                        solvedProblems: {
-                            problemId,
-                            code, // Save the submitted code
-                            status: 'A', // Default status for unsolved problems
-                            testCasesPassed: 0,
-                            totalTestCases: 0
-                        }
-                    }
-                },
-                { new: true } // Return the updated document
-            );
-        }
-
-        res.status(200).json({ success: true, message: "Code saved successfully" });
-    } catch (error) {
-        console.error("Error saving code:", error);
-        res.status(500).json({ success: false, message: "Failed to save code", error: error.message });
-    }
+  try {
+    const draft = await Draft.findOne({ userId: req.user, problemId, language }).select('code').lean();
+    res.json({ language, code: draft?.code ?? null });
+  } catch (error) {
+    console.error('Error loading draft:', error);
+    res.status(500).json({ message: 'Failed to load draft' });
+  }
 };
 
 export default saveCode;

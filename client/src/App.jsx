@@ -13,6 +13,8 @@ import EmailVerification from './components/EmailVerification';
 import { MyProblemsPage } from './components/MyProblems'
 import { SolvedProblems } from './components/SolvedProblems'
 import {Home} from './components/Home'
+import { ProblemEditor } from './components/ProblemEditor'
+import { SubmissionsPage } from './components/Submissions'
 
 function App() {
   return (
@@ -31,7 +33,11 @@ function App() {
           <Route path="problems" element={<ProblemsPage />} />
           <Route path='profile/my' element={<MyProblemsPage/>}/>
           <Route path="/profile/solved-problems" element={<SolvedProblems/>} />
+          <Route path="problems/new" element={<ProblemEditor />} />
+          <Route path="problems/:id/edit" element={<ProblemEditor />} />
           <Route path="problems/:id" element={<ProblemDetailPage />} />
+          <Route path="my-problems" element={<MyProblemsPage />} />
+          <Route path="submissions" element={<SubmissionsPage />} />
         </Route>
         {/* Catch All */}
         <Route path="*" element={<Missing />} />
