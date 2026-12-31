@@ -74,6 +74,7 @@ export const ProblemDetailPage = () => {
   const request = async (kind) => {
     setBusy(kind);
     if (kind === 'run' || kind === 'submit') setResultTab(kind);
+    if (kind === 'submit') setSubmission(null);
     setNotice('');
     const payload = { problemId: id, language, code: drafts[language] || '' };
     try {
@@ -83,6 +84,18 @@ export const ProblemDetailPage = () => {
       } else if (kind === 'run') {
         setRunResult(await run({ ...payload, input }));
       } else {
+        if (!payload.code.trim()) {
+          setSubmission({ error: true, message: 'Write some code before submitting.' });
+          return;
+        }
+        try {
+          await save(payload);
+        } catch (error) {
+          const message = error.response?.data?.message || 'Failed to save draft.';
+          setSubmission({ error: true, message: `Draft was not saved. ${message} Please retry.` });
+          return;
+        }
+        setNotice(`${languages[language]} draft saved automatically.`);
         setSubmission(await judge(payload));
       }
     } catch (error) {
