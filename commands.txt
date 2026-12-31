@@ -10,3 +10,6 @@ node --test backend/tests/drafts.integration.test.js
 
 # Start the backend with automatic reload (from the project root)
 npm --prefix backend run dev
+
+# Run catalog, draft and progress integration test
+node --test backend/tests/application.integration.test.js

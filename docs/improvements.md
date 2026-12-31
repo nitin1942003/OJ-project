@@ -18,7 +18,7 @@ Drafts now use one record per user, problem and language. Submissions have their
 
 The solve page has a highlighted editor, separate run and submission panels, and language-specific drafts. Problem authors have separate create and edit routes, a basic Markdown preview, sample selection, difficulty, tags and starter code fields. Header links include My problems and Submissions. The problem list now supports title and tag search plus difficulty and progress filters. Guests can browse the catalog and read statements and examples. Signed-in users retain progress and the solve workspace.
 
-The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in problem list and language switching were checked in the browser. The draft MongoDB integration test passed on the user’s Atlas test cluster. Full application database integration remains unverified.
+The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in problem list and language switching were checked in the browser. The draft and application controller integration tests passed on the Atlas test cluster. Browser end-to-end testing remains unverified.
 
 ## 1. Make judging a real pipeline
 
@@ -116,3 +116,13 @@ node --test backend/tests/drafts.integration.test.js
 The test creates a randomly named test database and removes it afterward. It skips
 when `TEST_MONGO_URI` is unset. Use a test instance with permission to create and
 drop databases.
+
+## Application controller integration test
+
+The following test checks catalog examples, language-specific drafts, submission
+history and progress together against a temporary MongoDB database. It uses the
+same `TEST_MONGO_URI` setting as the draft integration test.
+
+```bash
+node --test backend/tests/application.integration.test.js
+```
