@@ -5,7 +5,8 @@ import Unauthorized from './components/Unauthorized'
 import Missing from './components/Missing'
 import RegistrationForm from "./components/RegistrationForm"
 import LoginForm from "./components/LoginForm"
-import { LandingPage, ProblemBrowsing, ProblemBrowsingDetail } from './components/ProblemBrowsing'
+import { ProblemBrowsing, ProblemBrowsingDetail } from './components/ProblemBrowsing'
+import { LandingPage } from './components/LandingPage'
 import {ProfilePage} from './components/Profile'
 import EmailVerification from './components/EmailVerification';
 import { MyProblemsPage } from './components/MyProblems'
