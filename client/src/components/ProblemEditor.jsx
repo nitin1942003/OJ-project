@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createProblem, getUserProblems, updateProblem } from '../services/problemService';
 import { Markdown } from './Markdown';
 
@@ -17,25 +17,28 @@ export function ProblemEditor() {
   const [starterCode, setStarterCode] = useState({ cpp: '', py: '', java: '' });
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(!!id);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
     if (!id) return () => { active = false; };
     setLoading(true);
+    setLoadError('');
     getUserProblems().then((items) => {
       if (!active) return;
       const problem = items.find((item) => item._id === id);
-      if (!problem) { setMessage('Problem not found.'); return; }
+      if (!problem) { setLoadError('Problem not found.'); return; }
       setTitle(problem.title);
       setDescription(problem.description);
       setCases(problem.testCases || []);
       setDifficulty(problem.difficulty || 'Medium');
       setTags((problem.tags || []).join(', '));
       setStarterCode({ cpp: '', py: '', java: '', ...problem.starterCode });
-    }).catch(() => active && setMessage('Failed to load problem.'))
+    }).catch(() => active && setLoadError('Failed to load problem.'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [id]);
+  }, [id, loadAttempt]);
   const changeCase = (index, key, value) => setCases((previous) =>
     previous.map((item, i) => i === index ? { ...item, [key]: value } : item));
   const submit = async (event) => {
@@ -52,8 +55,14 @@ export function ProblemEditor() {
       setMessage(error.response?.data?.message || 'Failed to save problem.');
     } finally { setSaving(false); }
   };
-  if (loading) return <p>Loading problem…</p>;
+  if (loading) return <p role="status">Loading problem…</p>;
+  if (id && loadError) return <div className="space-y-3">
+    <p role="alert">{loadError}</p>
+    <button className="text-indigo-700 underline" onClick={() => setLoadAttempt((n) => n + 1)}>Retry</button>
+    <Link className="ml-4 text-indigo-700 underline" to="/my-problems">Back to My problems</Link>
+  </div>;
   return <form onSubmit={submit} className="mx-auto max-w-4xl space-y-4">
+    <Link to="/my-problems" className="text-sm text-indigo-700 hover:underline">← My problems</Link>
     <h1 className="text-3xl font-bold">{id ? 'Edit problem' : 'Create problem'}</h1>
     {message && <p role="alert" className="text-red-700">{message}</p>}
     <label className="block">Title<input required value={title} onChange={(e) => setTitle(e.target.value)} className={field}/></label>
@@ -72,6 +81,7 @@ export function ProblemEditor() {
       </label>)}
     </details>
     <h2 className="text-xl font-semibold">Test cases</h2>
+    <p className="text-sm text-slate-600">Mark a test as a public sample to show its input and expected output in the problem statement.</p>
     {cases.map((item, index) => <fieldset key={index} className="space-y-2 rounded border p-4">
       <legend className="px-2 font-semibold">Test {index + 1}</legend>
       <label className="block">Title<input value={item.title || ''} onChange={(e) => changeCase(index, 'title', e.target.value)} className={field}/></label>
