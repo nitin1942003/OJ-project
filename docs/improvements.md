@@ -16,9 +16,9 @@ RunitIn works as a practice site where people solve problems, create their own, 
 
 Drafts now use one record per user, problem and language. Submissions have their own history. Existing user progress is still read for compatibility. Legacy saved code has no recorded language and is loaded into the C++ buffer.
 
-The solve page has a highlighted editor, separate run and submission panels, and language-specific drafts. Problem authors have separate create and edit routes, a basic Markdown preview, sample selection, difficulty, tags and starter code fields. Header links include My problems and Submissions. Public browsing remains unfinished.
+The solve page has a highlighted editor, separate run and submission panels, and language-specific drafts. Problem authors have separate create and edit routes, a basic Markdown preview, sample selection, difficulty, tags and starter code fields. Header links include My problems and Submissions. The problem list now supports title and tag search plus difficulty and progress filters. Public browsing remains unfinished.
 
-The client production build and backend syntax checks passed. Database and browser integration remain unverified.
+The client production build and backend syntax checks passed. Draft controller tests and problem filter tests pass. Database and browser integration remain unverified.
 
 ## 1. Make judging a real pipeline
 
