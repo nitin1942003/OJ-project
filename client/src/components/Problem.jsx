@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import EditorModule from 'react-simple-code-editor';
 import { Markdown } from './Markdown';
 import { highlightCode } from '../utils/highlightCode';
+import { DraftSaveError, submitWithDraft } from '../utils/submitWithDraft';
 import './ProblemWorkspace.css';
 import { getProblem, run, judge, save, loadDraft } from '../services/problemService';
 
@@ -88,20 +89,22 @@ export const ProblemDetailPage = () => {
           setSubmission({ error: true, message: 'Write some code before submitting.' });
           return;
         }
-        try {
-          await save(payload);
-        } catch (error) {
-          const message = error.response?.data?.message || 'Failed to save draft.';
-          setSubmission({ error: true, message: `Draft was not saved. ${message} Please retry.` });
-          return;
-        }
-        setNotice(`${languages[language]} draft saved automatically.`);
-        setSubmission(await judge(payload));
+        const result = await submitWithDraft(payload, {
+          saveDraft: save,
+          submitCode: judge,
+          onSaved: () => setNotice(`${languages[language]} draft saved automatically.`),
+        });
+        setSubmission(result);
       }
     } catch (error) {
       const message = error.response?.data?.message || 'Request failed. Please try again.';
       if (kind === 'run') setRunResult({ message, success: false });
-      else if (kind === 'submit') setSubmission({ message, error: true });
+      else if (kind === 'submit') {
+        const detail = error instanceof DraftSaveError
+          ? `Draft was not saved. ${error.cause?.response?.data?.message || 'Please retry.'}`
+          : message;
+        setSubmission({ message: detail, error: true });
+      }
       else setNotice(message);
     } finally {
       setBusy('');
