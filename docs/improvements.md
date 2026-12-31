@@ -7,7 +7,7 @@ RunitIn works as a practice site where people solve problems, create their own, 
 | Step | State |
 | --- | --- |
 | 1. Verdicts, compile once, timeouts, hide hidden tests | In progress |
-| 2. Submission and draft collections, status on the problem list | Implemented, database integration unverified |
+| 2. Submission and draft collections, status on the problem list | Implemented, draft MongoDB integration test passed |
 | 3. Cookie session only, logout that clears it | Not started |
 | 4. Solve page: editor, run panel, submit panel, visible errors | Implemented, editor and language switching checked in browser |
 | 5. Public problem list, header links, separate create/edit page | Partially implemented |
@@ -18,7 +18,7 @@ Drafts now use one record per user, problem and language. Submissions have their
 
 The solve page has a highlighted editor, separate run and submission panels, and language-specific drafts. Problem authors have separate create and edit routes, a basic Markdown preview, sample selection, difficulty, tags and starter code fields. Header links include My problems and Submissions. The problem list now supports title and tag search plus difficulty and progress filters. Public browsing remains unfinished.
 
-The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in problem list and language switching were checked in the browser. Live draft writes and full database integration remain unverified.
+The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in problem list and language switching were checked in the browser. The draft MongoDB integration test passed on the user’s Atlas test cluster. Full application database integration remains unverified.
 
 ## 1. Make judging a real pipeline
 
@@ -95,3 +95,24 @@ The home page class `p-8bg-gradient-to-r` is missing a space, and the first scre
 5. Public problem list, header links, and a separate create/edit problem page.
 
 Start with the judge pipeline and the submission model. The solve screen gets easier once those responses exist.
+
+## Draft integration test
+
+Run the controller integration test against a dedicated test MongoDB instance.
+Add `TEST_MONGO_URI` to `backend/.env` alongside the existing `MONGO_URI`, or
+set it in your shell. The shell value takes precedence.
+
+```dotenv
+TEST_MONGO_URI=mongodb+srv://USERNAME:PASSWORD@TEST_CLUSTER_HOST/
+```
+
+Replace the placeholders with the test cluster's connection string. Keep the
+real `backend/.env` out of version control.
+
+```bash
+node --test backend/tests/drafts.integration.test.js
+```
+
+The test creates a randomly named test database and removes it afterward. It skips
+when `TEST_MONGO_URI` is unset. Use a test instance with permission to create and
+drop databases.
