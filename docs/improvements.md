@@ -10,7 +10,7 @@ RunitIn works as a practice site where people solve problems, create their own, 
 | 2. Submission and draft collections, status on the problem list | Implemented, draft MongoDB integration test passed |
 | 3. Cookie session only, logout that clears it | Not started |
 | 4. Solve page: editor, run panel, submit panel, visible errors | Implemented, editor and language switching checked in browser |
-| 5. Public problem list, header links, separate create/edit page | Implemented, guest browser verification pending |
+| 5. Public problem list, header links, separate create/edit page | Implemented, guest catalog and detail views checked in an isolated browser preview |
 
 ## Progress notes
 
@@ -18,7 +18,7 @@ Drafts now use one record per user, problem and language. Submissions have their
 
 The solve page has a highlighted editor, separate run and submission panels, and language-specific drafts. Problem authors have separate create and edit routes, a basic Markdown preview, sample selection, difficulty, tags and starter code fields. Header links include My problems and Submissions. The problem list now supports title and tag search plus difficulty and progress filters. Guests can browse the catalog and read statements and examples. Signed-in users retain progress and the solve workspace.
 
-The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in problem list and language switching were checked in the browser. The draft and application controller integration tests passed on the Atlas test cluster. Browser end-to-end testing remains unverified.
+The client production build and backend syntax checks passed. Draft controller, progress merge and problem filter tests pass. The signed-in landing page, problem list, search and language switching were checked in the browser. The draft and application controller integration tests passed on the Atlas test cluster. The guest catalog and detail components were checked in an isolated browser preview. Full signed-out navigation remains unverified.
 
 ## 1. Make judging a real pipeline
 
