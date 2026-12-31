@@ -1,36 +1,13 @@
 import Submission from '../models/submission.js';
 import User from '../models/user.js';
+import { mergeProgress } from '../utils/mergeProgress.js';
 
 export async function getProgress(userId) {
   const [user, submissions] = await Promise.all([
     User.findById(userId).select('solvedProblems').lean(),
     Submission.find({ userId }).select('problemId verdict passed total createdAt').sort({ createdAt: -1 }).lean(),
   ]);
-  const progress = new Map();
-  for (const entry of submissions) {
-    const id = String(entry.problemId);
-    const current = progress.get(id);
-    if (!current || (entry.verdict === 'AC' && current.status !== 'P')) {
-      progress.set(id, {
-        problemId: entry.problemId,
-        status: entry.verdict === 'AC' ? 'P' : 'F',
-        testCasesPassed: entry.passed,
-        totalTestCases: entry.total,
-      });
-    }
-  }
-  for (const entry of user?.solvedProblems || []) {
-    const id = String(entry.problemId);
-    if (!progress.has(id)) {
-      progress.set(id, {
-        problemId: entry.problemId,
-        status: entry.status,
-        testCasesPassed: entry.testCasesPassed,
-        totalTestCases: entry.totalTestCases,
-      });
-    }
-  }
-  return [...progress.values()];
+  return mergeProgress(submissions, user?.solvedProblems || []);
 }
 
 export const listSubmissions = async (req, res) => {
