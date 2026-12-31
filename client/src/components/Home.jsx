@@ -20,7 +20,8 @@ export const Home = () => {
                     Enter to explore the realm of coders
                 </p>
 
-                <div className="mt-6 space-x-4">
+                <div className="mt-6 flex flex-wrap justify-center gap-4">
+                    <Link to="/problems" className="rounded-full bg-indigo-700 px-4 py-2 font-semibold text-white">Browse problems</Link>
                     <Link to="/login">
                         <button className="bg-indigo-700 text-white py-2 px-4 rounded-full font-semibold hover:bg-indigo-800 transform hover:scale-105">
                             Login

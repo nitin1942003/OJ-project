@@ -1,3 +1,12 @@
 docker build -t runitin-backend .    #build docker image
 
 docker run -d --name runitin-backend-con -p 5000:5000 runitin-backend
+
+# Run unit tests from the project root
+node --test backend/tests/catalog.test.js backend/tests/drafts.test.js backend/tests/mergeProgress.test.js client/tests/*.test.js
+
+# Run MongoDB draft integration test (uses TEST_MONGO_URI from backend/.env)
+node --test backend/tests/drafts.integration.test.js
+
+# Start the backend with automatic reload (from the project root)
+npm --prefix backend run dev

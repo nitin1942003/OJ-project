@@ -28,6 +28,8 @@ const Layout = () => {
                         </div>
                     )}
 
+                    {!auth?.user && <Link to="/problems" className="text-lg font-medium hover:underline">Problems</Link>}
+
                     <div className="text-center flex-1">
                         {auth?.user ? (
                             <Link to="/">
